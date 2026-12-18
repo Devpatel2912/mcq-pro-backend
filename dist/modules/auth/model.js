@@ -3,7 +3,9 @@ import { publicFields } from "../../middleware/auth.js";
 export const activeInstitutions = () => rows("select i.*,standards,divisions,mediums,subjects,stream_groups from institutions i join academic_configurations a on a.institution_id=i.id where i.is_active order by name");
 export const findUserByEmail = (email) => one("select * from users where email=$1 and is_active", email);
 export const findUserEmailExists = (email) => one("select id from users where email=$1", email);
-export const createSignupRequest = (args) => one("insert into student_signup_requests(email,name,institution,student_class,medium,student_group,division,roll_no,academic_year,password_hash) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", ...args);
+export const createSignupRequest = (args) => one(`insert into student_signup_requests(email,name,institution,student_class,medium,student_group,division,roll_no,academic_year,password_hash)
+     values($1,$2,$3,$4,$5,$6,$7,mcq_signup_roll($3,$4,$7,$5),$8,$9)
+     returning roll_no`, ...args);
 export const setActiveSession = (sid, userId, passwordHash) => one("update users set active_session_token=$1 where id=$2 and password_hash=$3 returning " +
     publicFields, sid, userId, passwordHash);
 export const clearActiveSession = (sid) => one("update users set active_session_token=null where active_session_token=$1", sid);

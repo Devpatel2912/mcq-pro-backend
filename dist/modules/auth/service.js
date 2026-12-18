@@ -26,15 +26,37 @@ export const studentSignupSchema = z.object({
 export async function listSchools() {
     return model.activeInstitutions();
 }
+const registration = studentSignupSchema
+    .omit({ roll_no: true, academic_year: true })
+    .extend({
+    student_group: z.enum(["Biology", "Math"]),
+    password: passwordSchema,
+    confirm_password: z.string(),
+});
 export async function signupStudent(body) {
-    const s = studentSignupSchema.parse(body);
+    const { password, confirm_password, ...s } = registration.parse(body);
+    check(password === confirm_password, "Passwords do not match", 400);
+    check(s.division !== "all", "Choose a division", 400);
     await validate(s);
     check(!(await model.findUserEmailExists(s.email)), "Email already registered", 409);
-    await model.createSignupRequest([
-        ...Object.values(s),
-        await bcrypt.hash(passwordSchema.parse(body.password), 12),
+    const now = new Date();
+    const start = now.getUTCFullYear() - (now.getUTCMonth() < 3 ? 1 : 0);
+    const { roll_no } = await model.createSignupRequest([
+        s.email,
+        s.name,
+        s.institution,
+        s.student_class,
+        s.medium,
+        s.student_group,
+        s.division,
+        start + "-" + (start + 1),
+        await bcrypt.hash(password, 12),
     ]);
-    return { ok: true };
+    return {
+        ok: true,
+        roll_no,
+        subjects: ["Physics", "Chemistry", s.student_group],
+    };
 }
 export async function login(body) {
     const u = await model.findUserByEmail(emailSchema.parse(body.email));

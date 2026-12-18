@@ -63,17 +63,31 @@ test("multi-role lifecycle", async (t) => {
     assignments: [m],
   });
   const teacher = await change("teacher");
-  await call("signup", "", {
+  const registration = {
     ...m,
     name: "Student",
     email: "student@example.org",
     password: "Temporary123",
     student_class: "12",
-    roll_no: "1",
+    confirm_password: "Temporary123",
+    roll_no: "999",
     student_group: "Math",
-    academic_year: "2026",
+  };
+  await call("signup", "", { ...registration, confirm_password: "wrong" }, 400);
+  await call("signup", "", { ...registration, student_group: "all" }, 400);
+  const registered = await call("signup", "", registration);
+  assert.equal(registered.roll_no, "1");
+  assert.deepEqual(registered.subjects, ["Physics", "Chemistry", "Math"]);
+  const second = await call("signup", "", {
+    ...registration,
+    email: "other@example.org",
   });
+  assert.equal(second.roll_no, "2");
   await call("requests/1", teacher, { status: "approved" });
+  assert.equal(
+    (await one("select roll_no from users where role='student'")).roll_no,
+    "1",
+  );
   const s = await login("student");
   await call("admin/system", s, undefined, 403);
   const data = {
@@ -243,7 +257,7 @@ sys.stdout.buffer.write(d.tobytes())
     division: "all",
   });
   assert.deepEqual(draft.target_divisions, ["A"]);
-  const { matches } = await import("../src/controllers/scope.js");
+  const { matches } = await import("../src/utils/scope.js");
   assert.equal(
     matches(draft, { ...m, student_class: "12", division: "B" }),
     false,
@@ -335,7 +349,7 @@ sys.stdout.buffer.write(d.tobytes())
     selected_answers: {},
   });
   await one("update in_progress_attempts set deadline=now()");
-  const { tick } = await import("../src/routes/tests.js");
+  const { tick } = await import("../src/modules/student/service.js");
   await tick();
   assert.equal((await call("attempts", next))[0].score, 1);
   await t.test(
@@ -388,3 +402,4 @@ sys.stdout.buffer.write(d.tobytes())
   await call("people", next, undefined, 401);
   await call("tests", await login("student", reset.password), undefined, 403);
 });
+

@@ -30,15 +30,42 @@ export async function listSchools() {
   return model.activeInstitutions();
 }
 
-export async function signupStudent(body: any) {
-  const s = studentSignupSchema.parse(body);
+const registration = studentSignupSchema
+  .omit({ roll_no: true, academic_year: true })
+  .extend({
+    student_group: z.enum(["Biology", "Math"]),
+    password: passwordSchema,
+    confirm_password: z.string(),
+  });
+
+export async function signupStudent(body: unknown) {
+  const { password, confirm_password, ...s } = registration.parse(body);
+  check(password === confirm_password, "Passwords do not match", 400);
+  check(s.division !== "all", "Choose a division", 400);
   await validate(s);
-  check(!(await model.findUserEmailExists(s.email)), "Email already registered", 409);
-  await model.createSignupRequest([
-    ...Object.values(s),
-    await bcrypt.hash(passwordSchema.parse(body.password), 12),
+  check(
+    !(await model.findUserEmailExists(s.email)),
+    "Email already registered",
+    409,
+  );
+  const now = new Date();
+  const start = now.getUTCFullYear() - (now.getUTCMonth() < 3 ? 1 : 0);
+  const { roll_no } = await model.createSignupRequest([
+    s.email,
+    s.name,
+    s.institution,
+    s.student_class,
+    s.medium,
+    s.student_group,
+    s.division,
+    start + "-" + (start + 1),
+    await bcrypt.hash(password, 12),
   ]);
-  return { ok: true };
+  return {
+    ok: true,
+    roll_no,
+    subjects: ["Physics", "Chemistry", s.student_group],
+  };
 }
 
 export async function login(body: any) {
@@ -76,7 +103,8 @@ export async function forgotPassword(rawEmail: unknown) {
       from: env.MAIL_FROM,
       to: u.email,
       subject: "MCQ Pro password reset",
-      text: "Your temporary password is " + pass + ". Change it when signing in.",
+      text:
+        "Your temporary password is " + pass + ". Change it when signing in.",
     });
     await resetAndRevoke(u, pass);
     await audit(u.id, "Email password reset");

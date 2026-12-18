@@ -14,7 +14,9 @@ export const findUserEmailExists = (email: string) =>
 
 export const createSignupRequest = (args: unknown[]) =>
   one(
-    "insert into student_signup_requests(email,name,institution,student_class,medium,student_group,division,roll_no,academic_year,password_hash) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+    `insert into student_signup_requests(email,name,institution,student_class,medium,student_group,division,roll_no,academic_year,password_hash)
+     values($1,$2,$3,$4,$5,$6,$7,mcq_signup_roll($3,$4,$7,$5),$8,$9)
+     returning roll_no`,
     ...args,
   );
 
